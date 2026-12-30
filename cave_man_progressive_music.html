@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cave Man — The Cage Below</title>
+<style>
+:root{--ink:#f3ead7;--muted:#b7aa91;--gold:#ffc96b;--red:#ff6b6b;--green:#8ee0a1;--panel:#171a20}
+*{box-sizing:border-box}body{margin:0;background:#090b10;color:var(--ink);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;min-height:100vh;display:grid;place-items:center;padding:18px}
+#game{width:min(940px,100%);border:2px solid #61513c;background:linear-gradient(#1b2028,#101319);box-shadow:0 18px 70px #000a;padding:clamp(12px,3vw,26px);position:relative}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #514638;padding-bottom:12px;margin-bottom:16px}
+h1{font-size:clamp(23px,4vw,36px);letter-spacing:3px;margin:0;color:var(--gold);text-shadow:3px 3px #50351d}
+.sub{font-size:11px;color:var(--muted);letter-spacing:2px;margin-top:4px}.tag{border:1px solid #7c6545;padding:6px 9px;color:#d9c49e;font-size:11px}
+#scene{min-height:190px;border:1px solid #524a3d;background:radial-gradient(ellipse at 50% 120%,#58442e 0,#25242a 43%,#11151d 85%);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;margin-bottom:14px}
+#scene:before,#scene:after{content:"";position:absolute;bottom:-20px;width:0;height:0;border-left:95px solid transparent;border-right:95px solid transparent;border-bottom:130px solid #0c1017;opacity:.9}
+#scene:before{left:-30px}#scene:after{right:-30px;border-left-width:125px;border-right-width:125px}
+#art{z-index:1;text-align:center;font-size:clamp(44px,9vw,76px);filter:drop-shadow(0 7px 4px #000);line-height:1.1}#art small{display:block;font-size:12px;color:#d5c5a5;letter-spacing:3px;margin-top:10px}
+#dodgeArena{display:none;position:relative;z-index:3;width:min(92%,520px);height:170px;background:#050609;border:3px solid #eee8db;overflow:hidden;box-shadow:0 0 0 3px #161820}
+#dodgeArena canvas{width:100%;height:100%;display:block}
+#dodgeLabel{position:absolute;left:8px;top:6px;font-size:10px;color:#c8c0b2;pointer-events:none;letter-spacing:1px}
+#speech{display:none;border:1px solid #8a704c;background:#211a14;padding:9px 12px;margin:10px 0 4px;color:#ffe1a4;font-size:13px;line-height:1.5;box-shadow:3px 3px 0 #08090d}#speech b{display:block;color:#ffc96b;font-size:10px;letter-spacing:1.5px;margin-bottom:3px}#story{line-height:1.6;color:#e4d9c6;min-height:72px;margin:10px 2px 16px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.stat{background:#0c1016;border:1px solid #393b3d;padding:9px;font-size:12px;color:var(--muted)}.stat strong{display:block;color:var(--ink);font-size:15px;margin-top:5px}
+.bar{height:8px;background:#343238;margin-top:7px;overflow:hidden}.fill{height:100%;width:100%;background:var(--green);transition:width .2s}
+#enemyBox{display:none;border:1px solid #6c3c3c;background:#190f14;padding:10px;margin:12px 0}.enemyhead{display:flex;justify-content:space-between;font-size:12px;color:#ffb3a9}.enemybar{height:8px;background:#40262a;margin-top:8px}.enemyfill{height:100%;background:#ed6262;width:100%}
+#actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+button{font:inherit;color:#f7ecd8;background:linear-gradient(#34343a,#22252c);border:1px solid #75634b;padding:12px 10px;text-align:left;cursor:pointer;transition:.15s;min-height:46px}button:hover:not(:disabled){border-color:var(--gold);background:#44404a;transform:translateY(-1px)}button:disabled{opacity:.35;cursor:not-allowed}button b{color:var(--gold);margin-right:6px}
+#actions{display:block;min-height:100px;border:1px solid #393b3d;background:#0c1016;padding:10px}#actions button{display:none}#keyMenu{line-height:1.9;color:#d9c9ad;font-size:13px}#keyMenu .chosen{color:var(--gold);font-weight:bold}#keyHint{font-size:10px;color:#9f927e;margin-top:8px;border-top:1px solid #393b3d;padding-top:7px}
+#log{font-size:11px;color:#a99c87;border-top:1px solid #39342e;margin-top:16px;padding-top:10px;min-height:35px}
+#overlay{position:absolute;inset:0;background:#080a0eeF;z-index:5;display:flex;align-items:center;justify-content:center;padding:22px;text-align:center}.modal{max-width:560px}.modal h2{color:var(--gold);font-size:28px;letter-spacing:2px}.modal p{line-height:1.7;color:#d3c7b1;font-size:14px}.modal button{margin-top:12px;text-align:center;min-width:180px;background:#5a4028}
+#restart{display:none;margin-top:12px;text-align:center;width:100%}
+@media(max-width:520px){.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:span 2}#actions{grid-template-columns:1fr 1fr}button{font-size:12px;padding:10px 7px}}
+</style>
+</head>
+<body>
+<main id="game">
+<header><div><h1>CAVE MAN</h1><div class="sub">THE CAGE BELOW • A CAVE RPG</div></div><div style="display:flex;align-items:center;gap:8px"><button id="soundToggle" type="button" onclick="toggleSound()" style="min-height:32px;padding:6px 9px;font-size:10px">♫ SOUND ON</button><div class="tag" id="floor">DEPTH 01 / 20</div></div></header>
+<section id="scene"><div id="art">🪨🕯️<small>THE MOUTH OF THE CAVE</small></div><div id="dodgeArena"><canvas id="battleCanvas" width="520" height="170"></canvas><div id="dodgeLabel">DODGE! MOVE WITH THE ARROW KEYS</div></div></section>
+<div class="stats">
+ <div class="stat">HEALTH<strong id="hpText">30 / 30</strong><div class="bar"><div class="fill" id="hpBar"></div></div></div>
+ <div class="stat">SUPPLIES<strong id="potText">2 stone snacks</strong></div>
+ <div class="stat">XP<strong id="xpText">0 XP</strong></div>
+</div>
+<div id="enemyBox"><div class="enemyhead"><b id="enemyName">CAVE FOE</b><span id="enemyHpText"></span></div><div class="enemybar"><div class="enemyfill" id="enemyBar"></div></div></div>
+<div id="speech"><b id="speaker">CAVE VOICE</b><span id="speechText"></span></div>
+<div id="story">A cold wind breathes out of the cave. Somewhere deep below, a cage waits. You are a small, stubborn cave man with one club and absolutely no plan.</div>
+<div id="actions"><div id="keyMenu">Use the arrow keys to choose an action.</div><div id="keyHint">↑ / ↓ choose &nbsp; • &nbsp; ENTER confirm</div></div>
+<div id="log">TIP: Watch enemy patterns. Sometimes defending is smarter than swinging.</div>
+<button id="restart" onclick="location.reload()">↻ START A NEW RUN</button>
+<div id="overlay"><div class="modal"><div style="font-size:56px">🪨</div><h2>CAVE MAN</h2><p>You must descend through 20 monster-guarded chambers to reach the cage. Every boss has a distinct personality, dialogue, and twenty themed attack patterns. Read their tells, dodge their attacks, and make it to the end alive.</p><p><b>How to play:</b> Attack deals damage. Defend reduces the next hit. Focus builds power. Snacks restore health. Bosses announce their attacks before they strike.</p><button onclick="startGame()">ENTER THE CAVE</button></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let hp=30,maxHp=30,pots=2,xp=0,depth=0,enemy=null,guard=0,focused=0,turn=0,ended=false,choices=[],choiceIndex=0,dodging=false,dodgeLoop=null,dodgeSpawn=null,heart={x:260,y:85,vx:0,vy:0},heldKeys=new Set(),shots=[],dodgeHits=0,dodgeTime=0,activeAttack=null,lastHitAt=-9999;
+const patternTypes=["rain","wave","aimed","ring","sweep","burst","zigzag","cross","pillar","wall","spiral","split","bounce","lanes","pulse","fan","chase","meteor","curtain","orbit"];
+const bossAttackNames=[
+ ["Muck Drizzle","Slime Skippers","Wormhole Spit","Mud Ring","Bog Sweep","Gunk Burst","Wriggle Trail","Twin Tunnels","Mire Pillars","Sticky Wall","Swamp Spiral","Split Slugs","Bouncing Bogballs","Worm Lanes","Puddle Pulse","Spit Fan","Mite Stalkers","Mud Meteors","Muck Curtain","Worm Orbit"],
+ ["Bone Shrapnel","Ribcage Roll","Skull Seeker","Marrow Halo","Hammer Sweep","Rattle Burst","Rattle Zigzag","Crossbones","Grave Pillars","Rib Wall","Femur Spiral","Splinter Split","Skull Bounce","Tomb Lanes","Deathbell Pulse","Bone Fan","Skeleton Stalkers","Grave Meteors","Rib Curtain","Bone Orbit"],
+ ["Pollen Rain","Wing Gust","Lanternfly Seekers","Dust Halo","Wingbeat Sweep","Cocoon Burst","Flutter Trail","Crosswind","Stamen Pillars","Silk Wall","Pollen Spiral","Split Scales","Dewdrop Bounce","Moonlit Lanes","Powder Pulse","Wing Fan","Moth Chase","Falling Fireflies","Silk Curtain","Glowbug Orbit"],
+ ["Pebble Rain","Boulder Rollers","Troll Toss","Stone Halo","Club Sweep","Rockfall Burst","Quake Trail","Faultline Cross","Stalagmites","Crumbling Wall","Granite Spiral","Split Boulders","Ricochet Rocks","Lava Lanes","Earthquake Pulse","Fist Fan","Troll Stomp Chase","Meteor Rocks","Stone Curtain","Orbiting Rubble"],
+ ["Keyhole Rain","Lockpick Seekers","Eye Beams","Iron Halo","Gate Sweep","Chain Burst","Shadow Trail","Crossed Keys","Iron Spikes","Prison Bars","Dark Spiral","Split Shackles","Bouncing Keys","Cell Lanes","Cage Pulse","Watcher Fan","Shadow Pursuit","Falling Locks","Chain Curtain","Orbiting Eyes"]
+];
+
+const bossUltimates = [
+ {name:"PUDDLE PANIC!",type:"ultimate0",line:"The Mud Mite gulps down the whole puddle and spits a wobbling tidal wave!"},
+ {name:"LAST RITES: BONE TEMPEST",type:"ultimate1",line:"The Bonesmith shatters its hammer and commands every bone in the chamber!"},
+ {name:"NOCTURNE OF A THOUSAND WINGS",type:"ultimate2",line:"The Gloom Moth darkens the cave and releases a storm of living lights!"},
+ {name:"MOUNTAIN-SPLITTER STOMP",type:"ultimate3",line:"The Rock Troll raises both feet. The entire cavern begins to break apart!"},
+ {name:"THE FINAL LOCKDOWN",type:"ultimate4",line:"The Cage Keeper seals the arena with chains and fires its master key!"},
+ {name:"WIDOW'S PRISMATIC LOOM",type:"ultimate5",line:"The Crystal Widow weaves a dazzling, shifting web of razor-bright crystal!"},
+ {name:"ROYAL SPORE APOCALYPSE",type:"ultimate6",line:"The Fungus King blooms into a towering mushroom and rains explosive spores!"},
+ {name:"THE CHEF'S FLAMING FEAST",type:"ultimate7",line:"The Lava Chef flips the whole kitchen. Every pan is now a fireball!"},
+ {name:"ETERNAL ECHO: FINAL VERDICT",type:"ultimate8",line:"The Echo Knight strikes once—and the sound of the blow returns again and again!"},
+ {name:"THE LAST TRAIN HOME",type:"ultimate9",line:"The Tunnel Banshee summons a phantom train that tears through the darkness!"},
+ {name:"THE BIGGEST BAIT",type:"ultimate10",line:"The Mimic Chest opens wide and spits out its entire glittering, toothy hoard!"},
+ {name:"WHITEOUT: HORN OF WINTER",type:"ultimate11",line:"The Frost Ram summons a blizzard and charges through the frozen arena!"},
+ {name:"THE WORLDROOT AWAKENS",type:"ultimate12",line:"The Root Colossus calls every root in the cave to rise and reach for you!"},
+ {name:"OVERTIME: GEARSTORM",type:"ultimate13",line:"The Clockwork Mole winds time backward and launches a storm of ticking gears!"},
+ {name:"REFLECTIONS OF THE UNBEATABLE",type:"ultimate14",line:"The Mirror Duelist splits into reflections, each striking from a different angle!"},
+ {name:"SUPERCHARGED: THUNDER CROWN",type:"ultimate15",line:"The Thunder Beetle becomes a living storm and sends lightning arcing across the arena!"},
+ {name:"FATE'S SANDGLASS",type:"ultimate16",line:"The Sand Oracle turns the hourglass upside down. A desert of blades descends!"},
+ {name:"ABYSSAL FEEDING FRENZY",type:"ultimate17",line:"The Deep-Sea Angler's lure flares—and the darkness itself comes hunting!"},
+ {name:"REBIRTH OF THE SUNFIRE",type:"ultimate18",line:"The Ashen Phoenix erupts from its ashes in a blazing spiral of rebirth!"},
+ {name:"THE KINGDOM'S LAST DECREE",type:"ultimate19",line:"The Hollow King calls down the throne's full power. The final decree begins!"}
+];
+
+const rooms=[
+ {name:"MUD MITE",face:"🪱",hp:17,atk:5,desc:"A twitchy mud mite blocks the narrow path.",speech:["Eep! A big surface-walker!","This is MY puddle!","Stop stomping near my snacks!","I'll... I'll make you all muddy!","Wait, you're not supposed to be this brave."],intro:"S-s-stay back! I just cleaned this mud!",defeat:"No fair... I was saving that puddle..."},
+ {name:"THE BONESMITH",face:"💀",hp:25,atk:7,desc:"A skeleton in a cracked miner helmet drags a bone hammer.",speech:["Another trespasser. How predictable.","These bones have outlasted better fighters.","Let's see if you can stand the old rhythm.","I have buried braver fools than you.","The forge is hungry. So am I."],intro:"Halt. The Bonesmith permits no passage beyond this point.",defeat:"My hammer... falls silent. The path is yours."},
+ {name:"GLOOM MOTH",face:"🦋",hp:31,atk:8,desc:"A giant moth flutters in the dark, dust glowing on its wings.",speech:["Do you like the lights? They are lovely, aren't they?","Breathe deep... the night is blooming.","Follow the glow. It will be the last thing you see.","My wings remember every shadow in this cave.","Dance with me beneath the dusting stars."],intro:"Hush now, little wanderer. The dark is delicate.",defeat:"The lights... are fading. Let the cave be gentle with you."},
+ {name:"THE ROCK TROLL",face:"🧌",hp:38,atk:9,desc:"A stone troll rises from the cave floor. Its eyes glow orange.",speech:["YOU SMALL. ME BIG. YOU MOVE?","GROUND SHAKE. YOU FALL.","TROLL SMASH. CAVE LAUGH.","I THROW ROCK. YOU CATCH?","YOU STUBBORN LITTLE ROCK-BUG!"],intro:"WHO DARES CLIMB ON MY FLOOR? I AM THE MOUNTAIN'S FIST!",defeat:"Grrr... little one hit like... bigger mountain."},
+ {name:"CAGE KEEPER",face:"👁️",hp:48,atk:10,desc:"At the cave's heart, a living lock guards the iron cage. It knows your name.",speech:["At last. A key-shaped soul arrives.","Every corridor was a test. You passed... barely.","The cage does not open. It chooses.","I have counted every footstep you took.","You may dodge my chains, little wanderer. You cannot dodge fate.","Look closely. This is the shape of your ending."],intro:"WELCOME, CAVE MAN. I HAVE KEPT THIS CAGE FOR A THOUSAND YEARS.",defeat:"Impossible... the lock... has forgotten its purpose."}
+];
+rooms.forEach((r,i)=>r.attacks=bossAttackNames[i].map((name,j)=>({name,type:patternTypes[j],line:`${r.name} uses ${name}!` })));
+
+// Fifteen more original cave guardians. Each has its own voice, visual motif,
+// encounter description, and twenty named attacks mapped to distinct patterns.
+const extraBosses = [
+ {name:"THE CRYSTAL WIDOW",face:"🕷️",hp:34,atk:7,desc:"A glass-legged spider hangs in a chamber full of singing crystal. Every movement makes the walls chime.",intro:"Careful, little trespasser. My web is made of the mountain's finest glass.",defeat:"The song is broken... but perhaps the crystals will sing again.",speech:["One tiny step. One lovely little crack.","Can you hear the web humming?","Hold still. I only need one thread.","Such noisy feet for such a quiet place.","The prettiest things are the easiest to shatter."],attacks:["Prism Needle Rain","Glass Thread Snare","Shining Shard Seekers","Crystal Halo","Webline Sweep","Prism Burst","Glittering Zigzag","Crossed Glass Threads","Crystal Spires","Windowpane Wall","Refraction Spiral","Splintering Web","Ricochet Gems","Prism Lanes","Shatterpulse","Spiderleg Fan","Widow's Pursuit","Falling Chandeliers","Glass Veil","Orbiting Diamonds"]},
+ {name:"THE FUNGUS KING",face:"🍄",hp:38,atk:7,desc:"A mushroom monarch sits on a throne of roots, puffing colorful spores into the air.",intro:"Kneel, warm-blood! The damp kingdom welcomes you... as fertilizer.",defeat:"My caps... my crown... let the little mushrooms inherit...",speech:["Achoo! That was a royal spore.","The floor is my garden. You are trampling it.","Grow where I tell you!","A kingdom takes root one little body at a time.","You cannot outlast the forest."],attacks:["Sporefall","Cap Hopper","Toadstool Seekers","Mushroom Crown","Root Sweep","Puffball Burst","Hyphae Zigzag","Crossroot Pattern","Fungal Towers","Mycelium Wall","Spore Spiral","Split Caps","Bouncing Puffballs","Mossy Lanes","Bloom Pulse","Petal Fan","Rootling Chase","Falling Seedpods","Spore Curtain","Orbiting Spores"]},
+ {name:"THE LAVA CHEF",face:"🌋",hp:41,atk:8,desc:"A volcanic cook stirs a bubbling cauldron with a red-hot ladle. The kitchen is much too hot.",intro:"Welcome to my kitchen! Today's special is... YOU, extra crispy!",defeat:"The soup... is ruined. I needed one more pinch of brimstone.",speech:["Order up! One plate of panic!","Never waste a good flame.","Does this cave look under-seasoned to you?","Careful, the floor is freshly grilled.","I cook with feeling. Mostly rage."],attacks:["Hot Pepper Rain","Rolling Meatballs","Ladle Lobbers","Boiling Pot Halo","Kitchen Ladle Sweep","Saucepan Burst","Steamvent Zigzag","Crossed Skewers","Oven Spikes","Kitchen Tile Wall","Pepper Flake Spiral","Split Sausages","Bouncing Dumplings","Stove Burner Lanes","Boilover Pulse","Fork Fan","Runaway Roast","Falling Hot Pans","Steam Curtain","Orbiting Onions"]},
+ {name:"THE ECHO KNIGHT",face:"🛡️",hp:43,atk:8,desc:"An empty suit of armor stands at attention. Your footsteps return as whispers from inside its helmet.",intro:"I have guarded this passage for so long that even my echo has forgotten my name.",defeat:"At last... silence. Thank you for letting me rest.",speech:["I heard that move before you made it.","Every strike returns to its sender.","My oath is louder than my fear.","The walls remember every battle.","Can you defeat an echo?"],attacks:["Resonant Rain","Ricochet Shield","Echoing Lances","Aegis Halo","Sword-Song Sweep"," clang Burst","Marching Zigzag","Crossed Blades","Shield Spires","Armored Wall","Reverb Spiral","Split Reflections","Bouncing Bucklers","Guardpost Lanes","War Drum Pulse","Sword Fan","Echo Pursuit","Falling Helmets","Soundwave Curtain","Orbiting Shields"]},
+ {name:"THE TUNNEL BANSHEE",face:"👻",hp:45,atk:8,desc:"A pale spirit floats above an abandoned rail cart, wailing in a voice that bends the air.",intro:"You should not have followed the singing. Nobody finds the way back.",defeat:"The song is over... I can finally hear the quiet.",speech:["Did you hear your name in the tunnel?","My voice can move mountains. Can it move you?","The dead have such wonderful acoustics.","Run. The echo will catch you.","I have been lonely for a hundred winters."],attacks:["Wailing Notes","Phantom Railcars","Screech Seekers","Howling Halo","Ghost Train Sweep","Scream Burst","Wail Zigzag","Crossed Laments","Spirit Columns","Fog Wall","Banshee Spiral","Split Moans","Echoing Orbs","Whisper Lanes","Dirge Pulse","Sonic Fan","Haunting Chase","Falling Chimes","Mist Curtain","Orbiting Notes"]},
+ {name:"THE MIMIC CHEST",face:"🧰",hp:47,atk:8,desc:"A treasure chest sits in the middle of the path. It has too many teeth and is drooling on the gold.",intro:"Treasure! Come closer! I promise I am a normal, completely safe chest.",defeat:"Aw, crumbs. I was saving that shiny button for later.",speech:["Psst. Free treasure. Definitely not bait.","I can taste your curiosity.","The hinges are hungry today.","You opened the wrong end of me!","Keep the coins. I only wanted a friend."],attacks:["Coin Spill","Hinge Snap","Golden Tooth Seekers","Treasure Halo","Jaw Sweep","Loot Burst","Keyhole Zigzag","Crossed Fangs","Mimic Spikes","Coin Wall","Gold Spiral","Split Teeth","Bouncing Coins","Treasure Lanes","Trapdoor Pulse","Tooth Fan","Hungry Chest Chase","Falling Jewels","Loot Curtain","Orbiting Keys"]},
+ {name:"THE FROST RAM",face:"🐏",hp:49,atk:9,desc:"A shaggy ram with icicle horns stamps the frozen floor. Frost crawls outward from its hooves.",intro:"Hrrr... the cold keeps this passage. Turn back while you still have toes.",defeat:"The thaw... begins. Go warm the world for me.",speech:["My horns are older than winter.","The ice knows where you will step.","Breathe in. Feel your lungs turn to snow.","I do not chase. I charge.","Stay a moment. The cold is beautiful."],attacks:["Hailstone Rain","Iceball Rollers","Frost Horn Seekers","Snowflake Halo","Glacier Sweep","Blizzard Burst","Icicle Zigzag","Crossed Ice Trails","Frozen Spires","Iceberg Wall","Snowdrift Spiral","Split Icicles","Bouncing Iceballs","Frozen Lake Lanes","Whiteout Pulse","Horn Fan","Ram Charge Chase","Falling Icicles","Snow Curtain","Orbiting Snowflakes"]},
+ {name:"THE ROOT COLOSSUS",face:"🌳",hp:52,atk:9,desc:"A walking tree fills the cavern, its roots curled around old helmets and forgotten tools.",intro:"Little seed... why do you hurry through the dark? All things return to root.",defeat:"My roots loosen. Perhaps... something new can grow here.",speech:["I was here before the first tunnel.","The roots have felt your footsteps.","You cannot cut down time.","Rest. Let the moss cover you.","Even stone becomes soil in the end."],attacks:["Acorn Rain","Rolling Seedpods","Thorn Seekers","Canopy Halo","Branch Sweep","Bramble Burst","Vine Zigzag","Crossed Roots","Root Spires","Thicket Wall","Vine Spiral","Split Branches","Bouncing Acorns","Forest Floor Lanes","Growth Pulse","Thorn Fan","Creeping Root Chase","Falling Pinecones","Leaf Curtain","Orbiting Vines"]},
+ {name:"THE CLOCKWORK MOLE",face:"🐀",hp:54,atk:9,desc:"A brass mole digs in frantic circles, its clockwork tail ticking backward.",intro:"TICK-TACK! Unauthorized visitor detected. Please stand still for inspection.",defeat:"Clock stopped... schedule canceled... thank you for the extra second.",speech:["You are late. Or I am early. Both are errors.","Calculating your next three mistakes!","Time is a tunnel with no exits.","Please do not touch the gears.","I have all the time in the world. Literally."],attacks:["Gear Rain","Clockface Rollers","Minute-Hand Seekers","Pendulum Halo","Second-Hand Sweep","Spring Burst","Ticktock Zigzag","Crossed Gears","Gearbox Spires","Cog Wall","Clockwork Spiral","Split Cogs","Bouncing Springs","Dial Lanes","Timepiece Pulse","Gear Fan","Mole Drill Chase","Falling Weights","Ticking Curtain","Orbiting Cogs"]},
+ {name:"THE MIRROR DUELIST",face:"🪞",hp:56,atk:9,desc:"A masked swordsman steps from a standing mirror. Its reflection moves half a heartbeat before it does.",intro:"At last, an opponent. Try not to disappoint your own reflection.",defeat:"A clean strike... I suppose I was always only an image.",speech:["Your stance gives away your next thought.","I can be everywhere you look.","Which of us is the reflection?","A perfect parry is a kind of poetry.","Let us make a beautiful mistake."],attacks:["Silver Shard Rain","Mirror-Step Blades","Reflection Seekers","Looking-Glass Halo","Rapier Sweep","Shattered Image Burst","Double-Image Zigzag","Crossed Reflections","Mirror Spires","Hall of Glass Wall","Reflection Spiral","Split Images","Bouncing Shards","Silvered Lanes","Vanity Pulse","Rapier Fan","Doppelganger Chase","Falling Mirrors","Mirror Veil","Orbiting Reflections"]},
+ {name:"THE THUNDER BEETLE",face:"🪲",hp:59,atk:10,desc:"A huge beetle crackles with blue electricity, scraping sparks from the cave ceiling.",intro:"BZZZT! Tiny mammal detected. Prepare to be thoroughly toasted.",defeat:"Power... draining. The cave is quiet without the storm.",speech:["I am the thunder under your feet!","Static makes the best warning.","You cannot outrun a lightning bug this size.","Charge complete. Please scream now.","The air tastes like victory!"],attacks:["Spark Rain","Rolling Thunder Orbs","Static Seekers","Lightning Halo","Antenna Sweep","Thunderclap Burst","Electric Zigzag","Crossed Bolts","Lightning Rod Spires","Live Wire Wall","Storm Spiral","Split Sparks","Bouncing Charges","Current Lanes","Voltage Pulse","Arc Fan","Beetle Blitz Chase","Falling Thunderstones","Electric Curtain","Orbiting Sparks"]},
+ {name:"THE SAND ORACLE",face:"🧞",hp:62,atk:10,desc:"A robed figure rises from a dune inside the cave. Sand pours upward from its sleeves.",intro:"I have seen a thousand endings. Yours is... surprisingly dusty.",defeat:"The future clears. Walk on, little question.",speech:["The sand remembers every footstep.","I know where you will dodge. Do you?","A grain of time, a mountain of fate.","The answer is buried beneath you.","Choose carefully. The dunes are listening."],attacks:["Sandfall","Dune Rollers","Hourglass Seekers","Desert Halo","Sandstorm Sweep","Dust Devil Burst","Mirage Zigzag","Crossed Dunes","Glass Spires","Sand Wall","Hourglass Spiral","Split Mirages","Bouncing Scarabs","Desert Lanes","Eclipse Pulse","Scimitar Fan","Mirage Chase","Falling Obelisks","Dust Curtain","Orbiting Hourglasses"]},
+ {name:"THE DEEP-SEA ANGLER",face:"🐟",hp:65,atk:10,desc:"A fishlike creature hangs in the air as if the cave were an ocean. Its lure glows above a pool with no bottom.",intro:"Little land-walker... would you care to take the bait?",defeat:"The current carries you onward. Swim carefully, even on dry land.",speech:["Down here, the dark is full of teeth.","My light is not a promise.","The deep has room for one more secret.","Come closer. The water is warm.","I have waited ages for a curious snack."],attacks:["Bubble Rain","Rolling Tide Orbs","Lure Seekers","Abyssal Halo","Fin Sweep","Pressure Burst","Current Zigzag","Crossed Currents","Coral Spires","Water Wall","Undertow Spiral","Split Bubbles","Bouncing Pearls","Deepwater Lanes","Pressure Pulse","Tooth Fan","Angler Chase","Falling Barnacles","Seaweed Curtain","Orbiting Lures"]},
+ {name:"THE ASHEN PHOENIX",face:"🔥",hp:69,atk:11,desc:"A blazing bird rises from a nest of cold ash. Each wingbeat paints the cavern ceiling orange.",intro:"I have burned to nothing and returned. What makes you think you can stop me?",defeat:"My fire dims... but a coal remains. Carry its warmth.",speech:["Every ending feeds my beginning.","The air itself will catch fire.","I remember every life I have lived.","You are brave. That is combustible.","Rise with me, or turn to cinders."],attacks:["Cinder Rain","Rolling Ember Eggs","Flame Feather Seekers","Solar Halo","Wingfire Sweep","Rebirth Burst","Phoenix Zigzag","Crossed Flames","Fire Plumes","Blazing Wall","Ash Spiral","Split Embers","Bouncing Cinders","Flame Lanes","Rekindle Pulse","Feather Fan","Phoenix Dive Chase","Falling Fireballs","Smoke Curtain","Orbiting Flames"]},
+ {name:"THE HOLLOW KING",face:"👑",hp:74,atk:11,desc:"A crowned silhouette sits on a throne carved from the cave itself. The darkness around it seems to breathe.",intro:"You have climbed through my court, defeated my champions, and mistaken persistence for power.",defeat:"The throne is empty. The mountain may finally dream.",speech:["All roads below lead to my silence.","A crown is only a cage worn on the head.","I have ruled the dark since before your fire.","You are the last story this kingdom will tell.","Show me what a small life can do."],attacks:["Crownfall Rain","Royal Decree Rollers","Black Scepter Seekers","Throne Halo","King's Edict Sweep","Void Court Burst","Regal Zigzag","Crossed Scepters","Obsidian Spires","Royal Decree Wall","Crown Spiral","Split Shadows","Bouncing Crown Jewels","Throne Room Lanes","Sovereign Pulse","Scepter Fan","King's Shadow Chase","Falling Thrones","Midnight Curtain","Orbiting Crowns"]}
+];
+const extraRooms=extraBosses.map((b,i)=>({...b,attacks:b.attacks.map((name,j)=>({name,type:patternTypes[j],line:`${b.name} unleashes ${name}!`}))}));
+rooms.push(...extraRooms);
+rooms.forEach((r,i)=>r.ultimate={...bossUltimates[i]});
+
+function startGame(){audioReady();sfx("focus");$("overlay").style.display="none";render();setActions([["ENTER","Step into the cave.",nextRoom]]);say("Your club feels heavy. The cave feels hungry. Go on, then.");}
+function say(t){$("story").textContent=t}
+function bossSpeak(line){if(!enemy)return;$('speaker').textContent=enemy.name;$('speechText').textContent='“'+line+'”';$('speech').style.display='block'}
+function clearSpeech(){$('speech').style.display='none'}
+function setActions(items){choices=items;choiceIndex=0;drawChoices()}
+function drawChoices(){let menu=$("keyMenu");menu.innerHTML=choices.map(([label,sub],i)=>`<div class="${i===choiceIndex?"chosen":""}">${i===choiceIndex?"▶":"　"} ${label} <span style="color:#9f927e">— ${sub}</span></div>`).join("");$("keyHint").textContent="↑ / ↓ move &nbsp; • &nbsp; ENTER choose"}
+
+
+// Procedural soundtrack and sound effects: no external files or downloads.
+// Each guardian gets a distinct musical mode, tempo, bass pulse and timbre.
+let audioCtx=null,musicTimer=null,musicStep=0,soundEnabled=true,currentTheme=-1;
+const bossMusic=[
+ {bpm:92,notes:[196,233,262,311],bass:98,wave:"triangle",mood:0},
+ {bpm:108,notes:[147,175,196,220],bass:73,wave:"sawtooth",mood:1},
+ {bpm:118,notes:[220,262,330,392],bass:110,wave:"sine",mood:2},
+ {bpm:82,notes:[98,123,147,185],bass:49,wave:"square",mood:3},
+ {bpm:126,notes:[110,147,165,220],bass:55,wave:"sawtooth",mood:4},
+ {bpm:112,notes:[277,330,370,440],bass:138,wave:"triangle",mood:5},
+ {bpm:96,notes:[165,196,247,294],bass:82,wave:"sine",mood:6},
+ {bpm:132,notes:[130,155,196,233],bass:65,wave:"sawtooth",mood:7},
+ {bpm:104,notes:[185,220,277,330],bass:92,wave:"triangle",mood:8},
+ {bpm:88,notes:[123,147,185,208],bass:62,wave:"sine",mood:9},
+ {bpm:120,notes:[196,247,294,370],bass:98,wave:"square",mood:10},
+ {bpm:100,notes:[174,207,233,311],bass:87,wave:"triangle",mood:11},
+ {bpm:78,notes:[110,131,165,196],bass:55,wave:"sine",mood:12},
+ {bpm:144,notes:[196,220,262,311],bass:98,wave:"square",mood:13},
+ {bpm:116,notes:[233,277,311,370],bass:116,wave:"triangle",mood:14},
+ {bpm:150,notes:[147,185,220,294],bass:73,wave:"sawtooth",mood:15},
+ {bpm:84,notes:[139,165,208,247],bass:69,wave:"sine",mood:16},
+ {bpm:90,notes:[82,110,131,165],bass:41,wave:"sine",mood:17},
+ {bpm:124,notes:[247,294,370,440],bass:123,wave:"sawtooth",mood:18},
+ {bpm:72,notes:[73,98,110,147],bass:36,wave:"square",mood:19}
+];
+function audioReady(){
+ if(!soundEnabled)return null;
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return null;
+ if(!audioCtx)audioCtx=new AC();
+ if(audioCtx.state==="suspended")audioCtx.resume();
+ return audioCtx;
+}
+function tone(freq,duration=.16,wave="sine",volume=.045,when=0,slide=0){
+ const c=audioReady();if(!c)return;
+ const t=c.currentTime+when,o=c.createOscillator(),g=c.createGain();
+ o.type=wave;o.frequency.setValueAtTime(Math.max(30,freq),t);
+ if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+duration);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.012);
+ g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+duration+.03);
+}
+function sfx(kind){
+ if(!soundEnabled)return;
+ const c=audioReady();if(!c)return;
+ if(kind==="hit"){tone(145,.11,"square",.07,0,-85);tone(72,.15,"triangle",.05,.03);}
+ else if(kind==="block"){tone(240,.12,"triangle",.05);tone(390,.16,"sine",.035,.07);}
+ else if(kind==="focus"){tone(330,.18,"sine",.04);tone(494,.22,"sine",.035,.12);tone(659,.25,"sine",.03,.24);}
+ else if(kind==="snack"){tone(440,.08,"triangle",.035);tone(550,.1,"triangle",.04,.09);tone(660,.16,"sine",.035,.18);}
+ else if(kind==="warning"){tone(190,.24,"sawtooth",.035);tone(150,.3,"sawtooth",.04,.18);}
+ else if(kind==="hurt"){tone(95,.2,"sawtooth",.055,0,-45);}
+ else if(kind==="victory"){[392,494,587,784].forEach((n,i)=>tone(n,.32,"triangle",.045,i*.12));}
+ else if(kind==="ultimate"){[110,165,220,330].forEach((n,i)=>tone(n,.55,"sawtooth",.035,i*.09,-n*.25));}
+ else if(kind==="cage"){[262,330,392,523,659].forEach((n,i)=>tone(n,.5,"sine",.04,i*.16));}
+}
+function stopBossMusic(){
+ if(musicTimer){clearInterval(musicTimer);musicTimer=null;}
+ currentTheme=-1;
+}
+function startBossMusic(index){
+ stopBossMusic();
+ if(!soundEnabled)return;
+ const c=audioReady();if(!c)return;
+ const theme=bossMusic[index%bossMusic.length];
+ currentTheme=index;musicStep=0;
+ // The soundtrack grows with the journey: more layers and busier rhythms
+ // unlock as the player gets deeper into the cave.
+ const depthLevel=Math.floor(index/3);
+ const beat=60000/theme.bpm/2;
+ const scale=theme.notes;
+ const bass=theme.bass;
+ function step(){
+  if(!soundEnabled||currentTheme!==index)return;
+  const i=musicStep++,bar=i%16,phrase=Math.floor(i/16);
+  const root=scale[(Math.floor(bar/4)+phrase)%scale.length];
+  const melodyPattern=[0,2,1,3,2,1,0,2,3,1,2,0,1,3,2,1];
+  const pick=melodyPattern[(bar+(phrase%2?3:0))%16];
+  const note=scale[pick];
+  const lift=(bar===7||bar===15)?2:1;
+  // Main melody, with a little call-and-response variation every phrase.
+  if(bar%2===0){
+   tone(note*lift,.19,theme.wave,.045);
+   if(bar===6||bar===14)tone(scale[(pick+1)%scale.length]*2,.12,"sine",.025,.09);
+  }else if(depthLevel>=1&&bar%4===1){
+   tone(scale[(pick+2)%scale.length]*2,.12,"triangle",.026);
+  }
+  // Bass line gets more syncopated as the player descends.
+  if(bar%4===0||depthLevel>=2&&bar%4===2){
+   tone(bass*(bar===0?1.5:1),.22,"triangle",.068);
+   if(depthLevel>=4&&bar===12)tone(bass*2,.13,"sine",.035,.06);
+  }
+  // Bright arpeggios enter after the opening chambers.
+  if(depthLevel>=1&&bar%2===1){
+   const arp=scale[(bar+phrase)%scale.length];
+   tone(arp*2,.105,"triangle",.025,.025);
+   if(depthLevel>=5&&bar%4===3)tone(arp*3,.085,"sine",.018,.07);
+  }
+  // Percussion-like synth hits: low kick and crisp cave clicks.
+  if(depthLevel>=2&&(bar===0||bar===4||bar===8||bar===12)){
+   tone(48,.12,"sine",.075,0,-25);
+  }
+  if(depthLevel>=3&&(bar===2||bar===6||bar===10||bar===14)){
+   tone(720,.045,"square",.018);
+  }
+  // Higher harmonies and counter-melodies make later boss rooms feel bigger.
+  if(depthLevel>=4&&(bar===3||bar===7||bar===11||bar===15)){
+   tone(root*2,.23,"sine",.022,.035);
+   tone(scale[(pick+2)%scale.length]*2,.2,"triangle",.018,.07);
+  }
+  if(depthLevel>=6&&bar%4===2){
+   tone(scale[(pick+3)%scale.length]*2,.13,"sawtooth",.014,.04,20);
+  }
+  // The final stretch adds a dramatic chord stab and a faster upper pulse.
+  if(depthLevel>=5&&(bar===0||bar===8)){
+   tone(root,.32,"sawtooth",.018,.02);
+   tone(root*1.5,.28,"triangle",.018,.035);
+   tone(root*2,.25,"sine",.016,.05);
+  }
+  if(depthLevel>=6&&bar%2===1){
+   tone(scale[(bar+2)%scale.length]*2,.075,"sine",.014,.02);
+  }
+ }
+ step();
+ musicTimer=setInterval(step,beat);
+}
+function toggleSound(){
+ soundEnabled=!soundEnabled;
+ const b=$("soundToggle");b.textContent=soundEnabled?"♫ SOUND ON":"♫ SOUND OFF";
+ b.setAttribute("aria-pressed",String(soundEnabled));
+ if(!soundEnabled)stopBossMusic();
+ else {audioReady();if(enemy)startBossMusic(depth);else tone(440,.12,"sine",.045);}
+}
+
+function render(){$("hpText").textContent=`${hp} / ${maxHp}`;$("hpBar").style.width=(hp/maxHp*100)+"%";$("hpBar").style.background=hp<10?"#ff6868":"#8ee0a1";$("potText").textContent=pots+" stone snack"+(pots===1?"":"s");$("xpText").textContent=xp+" XP";$("floor").textContent=`DEPTH ${String(Math.min(depth+1,20)).padStart(2,"0")} / 20`;if(enemy){$("enemyBox").style.display="block";$("enemyName").textContent=enemy.name;$("enemyHpText").textContent=`${enemy.hp} / ${enemy.max} HP`;$("enemyBar").style.width=Math.max(0,enemy.hp/enemy.max*100)+"%"}else $("enemyBox").style.display="none"}
+function nextRoom(){if(depth>=rooms.length)return win();enemy={...rooms[depth],max:rooms[depth].hp};turn=0;guard=0;focused=0;startBossMusic(depth);sfx("warning");render();$("art").innerHTML=enemy.face+`<small>${enemy.name}</small>`;bossSpeak(enemy.intro);say(enemy.desc+" It turns toward you.");setActions([["FIGHT","Face the creature.",fight],["SNEAK","Try to slip past. Risky, but possible.",sneak],["CHECK","Study its strange behavior.",check]])}
+function check(){say(`${enemy.name}: ${enemy.desc} It has ${enemy.hp} HP. You notice its attacks are telegraphed. Defend when it looks ready to strike.`);setActions([["FIGHT","Start the encounter.",fight],["SNEAK","Try to slip past.",sneak]])}
+function sneak(){if(Math.random()<.35){say("You flatten yourself against the wall and slip by. The cave gives a low, disappointed rumble.");xp+=4;depth++;render();setActions([["GO DEEPER","Continue down the tunnel.",nextRoom]])}else{say("A pebble rolls under your foot. The creature spots you!");enemyTurn();}}
+function fight(){say("You square up with your club. What will you do?");setActions([["⚔ ATTACK","Swing your club for 6–10 damage.",attack],["🛡 DEFEND","Brace yourself; reduce the next hit.",defend],["✨ FOCUS","Take a breath. Your next attack gains power.",focus],["🥔 EAT SNACK","Restore 12 HP. ("+pots+" left)",snack]])}
+function attack(){let dmg=6+Math.floor(Math.random()*5)+focused;focused=0;enemy.hp-=dmg;turn++;if(enemy.hp<=0){victory();return}say(`You smack ${enemy.name} for ${dmg} damage!`);enemyTurn()}
+function defend(){guard=5;say("You plant your feet and guard. The next attack will hurt less.");enemyTurn()}
+function focus(){focused=5;say("You steady your breathing. Your next swing will hit harder.");enemyTurn()}
+function snack(){if(pots<=0){say("Your pockets are empty. No snacks left!");fight();return}if(hp===maxHp){say("You're already at full health. Save that snack.");fight();return}pots--;let heal=Math.min(12,maxHp-hp);hp+=heal;say("You crunch a salty stone snack and recover "+heal+" HP.");enemyTurn()}
+function enemyTurn(){
+ if(!enemy)return;
+ const lowHealth=enemy.hp<=enemy.max*0.32;
+ const triggerUltimate=lowHealth&&!enemy.ultimateUsed;
+ if(triggerUltimate){
+  enemy.ultimateUsed=true;
+  activeAttack={...enemy.ultimate,isUltimate:true};
+  bossSpeak(enemy.ultimate.name+"!!");
+ }else{
+  activeAttack=enemy.attacks[Math.floor(Math.random()*enemy.attacks.length)];
+  bossSpeak(enemy.speech[(turn+Math.floor(Math.random()*enemy.speech.length))%enemy.speech.length]);
+ }
+ let move=activeAttack.line;
+ turn++; guard=0; dodging=true; shots=[]; dodgeHits=0; lastHitAt=-9999; dodgeTime=Date.now(); heart={x:260,y:85,vx:0,vy:0}; heldKeys.clear();
+ $("art").style.display="none"; $("dodgeArena").style.display="block";
+ say(move+" DODGE! " + activeAttack.name + " — use the arrow keys to move Cave Man.");
+ const canvas=$("battleCanvas"),ctx=canvas.getContext("2d");
+ let last=0,spawnClock=0,elapsed=0,patternTick=0;
+ const themeColors=["#8ee06b","#e8e3d8","#d6a7ff","#e3a15c","#72d9f0"];
+ const themeColor=themeColors[depth]||"#f0d078";
+ // Difficulty rises steadily: longer warning gaps and slower hazards early,
+ // tighter patterns and faster hazards later, while keeping a clear dodge lane.
+ let balance={
+  interval:[760,650,540,450,370][Math.min(4,Math.floor(depth/4))],
+  duration:[3400,3600,3900,4200,4500][Math.min(4,Math.floor(depth/4))],
+  speed:[.52,.62,.74,.86,.96][Math.min(4,Math.floor(depth/4))],
+  cap:[8,11,14,18,22][Math.min(4,Math.floor(depth/4))]
+ };
+ if(activeAttack.isUltimate){
+  // A dramatic phase: more hazards and a quicker rhythm, but slower than
+  // a one-hit trap; generous arena space and collision grace remain active.
+  balance.interval=Math.max(300,Math.round(balance.interval*.78));
+  balance.duration+=850;
+  balance.speed*=1.12;
+  balance.cap+=3;
+ }
+ function frame(now){
+  if(!dodging)return;
+  let dt=Math.min(40,now-(last||now));last=now;elapsed+=dt;spawnClock+=dt;
+  if(spawnClock>balance.interval){spawnClock=0;if(shots.length<balance.cap)spawnPattern(activeAttack.type,patternTick++,themeColor,balance.speed,balance.cap); }
+  // Smooth, frame-rate-independent movement with gentle acceleration and drag.
+  const moveX=(heldKeys.has("ArrowRight")?1:0)-(heldKeys.has("ArrowLeft")?1:0);
+  const moveY=(heldKeys.has("ArrowDown")?1:0)-(heldKeys.has("ArrowUp")?1:0);
+  const accel=0.00072*dt, maxSpeed=0.225;
+  heart.vx+=moveX*accel; heart.vy+=moveY*accel;
+  if(!moveX)heart.vx*=Math.pow(0.82,dt/16.67);
+  if(!moveY)heart.vy*=Math.pow(0.82,dt/16.67);
+  const speed=Math.hypot(heart.vx,heart.vy);
+  if(speed>maxSpeed){heart.vx=heart.vx/speed*maxSpeed;heart.vy=heart.vy/speed*maxSpeed;}
+  heart.x=Math.max(14,Math.min(506,heart.x+heart.vx*dt));
+  heart.y=Math.max(25,Math.min(158,heart.y+heart.vy*dt));
+  shots.forEach(b=>{b.x+=(b.vx||0);b.y+=(b.vy||0)});
+  shots=shots.filter(b=>b.x>-15&&b.y<185);
+  shots.forEach(b=>{if(!b.hit&&Math.hypot(b.x-heart.x,b.y-heart.y)<b.r+10&&now-lastHitAt>520){b.hit=true;lastHitAt=now;dodgeHits++;hp=Math.max(0,hp-2);render()}});
+  ctx.clearRect(0,0,520,170);ctx.fillStyle="#08090d";ctx.fillRect(0,0,520,170);
+  ctx.strokeStyle="#292d39";ctx.lineWidth=1;for(let x=0;x<520;x+=26){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,170);ctx.stroke()}
+  shots.forEach(b=>{ctx.fillStyle=b.color||themeColor;ctx.shadowColor=b.color||themeColor;ctx.shadowBlur=7;ctx.beginPath();
+   if(depth%5===1){ctx.moveTo(b.x,b.y-b.r);ctx.lineTo(b.x+b.r,b.y);ctx.lineTo(b.x,b.y+b.r);ctx.lineTo(b.x-b.r,b.y);ctx.closePath();}
+   else if(depth%5===2){ctx.ellipse(b.x,b.y,b.r*1.25,b.r*.65,Math.sin(now/180)*.5,0,Math.PI*2);}
+   else if(depth%5===3){ctx.rect(b.x-b.r,b.y-b.r,b.r*2,b.r*2);}
+   else if(depth%5===4){ctx.rect(b.x-b.r*.55,b.y-b.r*1.3,b.r*1.1,b.r*2.6);}
+   else{ctx.arc(b.x,b.y,b.r,0,Math.PI*2);}
+   ctx.fill()});
+  // Draw the player as a tiny cave explorer instead of a heart.
+  ctx.save();ctx.translate(heart.x,heart.y);ctx.lineCap="round";ctx.lineJoin="round";
+  // shadow
+  ctx.fillStyle="#0009";ctx.beginPath();ctx.ellipse(0,12,10,3,0,0,Math.PI*2);ctx.fill();
+  // legs
+  ctx.strokeStyle="#d9b18a";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-3,3);ctx.lineTo(-6,10);ctx.moveTo(3,3);ctx.lineTo(6,10);ctx.stroke();
+  // body and arms
+  ctx.strokeStyle="#c47b43";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(0,4);ctx.moveTo(-1,-2);ctx.lineTo(-7,2);ctx.moveTo(1,-2);ctx.lineTo(7,1);ctx.stroke();
+  // head and messy hair
+  ctx.fillStyle="#e5b98f";ctx.beginPath();ctx.arc(0,-10,5.5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#49301f";ctx.beginPath();ctx.moveTo(-5,-11);ctx.lineTo(-7,-16);ctx.lineTo(-2,-14);ctx.lineTo(0,-17);ctx.lineTo(3,-14);ctx.lineTo(6,-15);ctx.lineTo(5,-9);ctx.closePath();ctx.fill();
+  // tiny bone club
+  ctx.strokeStyle="#eadfc5";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(7,1);ctx.lineTo(11,-6);ctx.stroke();ctx.fillStyle="#eadfc5";ctx.beginPath();ctx.arc(11,-7,2.5,0,Math.PI*2);ctx.fill();
+  ctx.restore();ctx.shadowBlur=0;
+  ctx.fillStyle="#aaa";ctx.font="11px monospace";ctx.fillText("SURVIVE!",440,160);
+  if(elapsed>=balance.duration){finishDodge();return}
+  dodgeLoop=requestAnimationFrame(frame);
+ }
+ dodgeLoop=requestAnimationFrame(frame);
+}
+function spawnPattern(type,tick,color="#f0d078",speedScale=.7,cap=12){
+ const slow=speedScale;
+ const add=(x,y,vx,vy,r=6)=>{if(shots.length<cap)shots.push({x,y,vx:vx*slow,vy:vy*slow,r:Math.min(r,7),color});};
+ const aim=(x,y,speed=3.1)=>{let dx=heart.x-x,dy=heart.y-y,len=Math.hypot(dx,dy)||1;return [dx/len*speed*slow,dy/len*speed*slow]};
+ switch(type){
+ case "rain": for(let i=0;i<3;i++)add(35+Math.random()*450,-8-i*28,(Math.random()-.5)*.45,2.0+Math.random()*.45,6);break;
+ case "wave": for(let i=0;i<3;i++)add(525,18+i*62,-3.4,Math.sin(tick+i)*1.8,7);break;
+ case "aimed": {let x=520,y=20+Math.random()*130,[vx,vy]=aim(x,y,3.8);add(x,y,vx,vy,8);break;}
+ case "ring": {let a=tick*.3;for(let i=0;i<6;i++){let q=a+i*Math.PI*2/6;add(260+Math.cos(q)*52,85+Math.sin(q)*52,Math.cos(q)*1.8,Math.sin(q)*1.8,6)}break;}
+ case "sweep": {let y=30+(tick%3)*48;for(let i=0;i<5;i++)add(520+i*24,y,-4.2,0,7);break;}
+ case "burst": {for(let i=0;i<6;i++){let a=i*Math.PI*2/6+tick*.12;add(260+Math.cos(a)*42,85+Math.sin(a)*42,Math.cos(a)*1.9,Math.sin(a)*1.9,6)}break;}
+ case "zigzag": add(520,25+Math.random()*120,-3.4,(tick%2?2.2:-2.2),7);add(520,145-Math.random()*100,-3.4,(tick%2?-2.2:2.2),7);break;
+ case "cross": for(let i=0;i<4;i++){add(520,20+i*42,-4,0,6);add(20+i*42,0,0,3.2,6)}break;
+ case "pillar": {let x=45+Math.random()*430;for(let i=0;i<5;i++)add(x,-i*25,0,3.1,7);break;}
+ case "wall": {let gap=30+Math.random()*110;for(let y=0;y<170;y+=18)if(Math.abs(y-gap)>25)add(520,y,-3.4,0,7);break;}
+ case "spiral": {let a=tick*.55;add(260+Math.cos(a)*58,85+Math.sin(a)*45,Math.cos(a)*1.6,Math.sin(a)*1.6,6);add(260-Math.cos(a)*58,85-Math.sin(a)*45,-Math.cos(a)*1.6,-Math.sin(a)*1.6,6);break;}
+ case "split": {let y=85+Math.sin(tick)*40;add(520,y,-3.5,-1.3,8);add(520,y,-3.5,1.3,8);break;}
+ case "bounce": {let y=20+Math.random()*130;add(520,y,-3.3,(heart.y>y?1:-1)*2.1,8);break;}
+ case "lanes": {let lane=tick%3;for(let i=0;i<3;i++)if(i!==lane)add(520,28+i*56,-3.5,0,8);break;}
+ case "pulse": {let a=tick%2?0:Math.PI/4;for(let i=0;i<4;i++){let q=a+i*Math.PI/2;add(260+Math.cos(q)*58,85+Math.sin(q)*48,Math.cos(q)*1.8,Math.sin(q)*1.8,6)}break;}
+ case "fan": for(let i=-1;i<=1;i++)add(520,85,-3.0,i*.75,6);break;
+ case "chase": {let x=520,y=heart.y<85?165:5,[vx,vy]=aim(x,y,2.9);add(x,y,vx,vy,9);break;}
+ case "meteor": {let x=25+Math.random()*470;add(x,-5,(heart.x-x)*.006,4.2,9);break;}
+ case "curtain": {let gap=30+Math.random()*110;for(let x=0;x<520;x+=24)if(Math.abs(x-gap)>32)add(x,-8,0,3.5,6);break;}
+ case "orbit": {let a=tick*.42;for(let i=0;i<2;i++){let q=a+i*Math.PI;add(260+Math.cos(q)*190,85+Math.sin(q)*62,-Math.cos(q)*1.0,-Math.sin(q)*1.0,6)}break;}
+ // Boss-only low-health ultimates: each uses a distinct signature shape.
+ case "ultimate0": {let y=85+Math.sin(tick*.7)*45;for(let i=0;i<4;i++)add(520,y+i*13-20,-2.0,-.2,7);break;}
+ case "ultimate1": {for(let i=0;i<5;i++){let y=18+i*32;add(520,y,-2.2,(i%2?1:-1)*.65,7)}break;}
+ case "ultimate2": {for(let i=0;i<4;i++){let x=45+i*140;add(x,-5,Math.sin(tick+i)*.35,2.0,6);add(x,175,Math.sin(tick+i)*.35,-2.0,6)}break;}
+ case "ultimate3": {let lane=(tick%3);for(let i=0;i<5;i++)if(i!==lane)add(520,18+i*34,-2.6,0,8);break;}
+ case "ultimate4": {let gap=25+(tick%4)*38;for(let y=5;y<170;y+=13)if(Math.abs(y-gap)>24)add(520,y,-2.7,0,6);break;}
+ case "ultimate5": {let a=tick*.35;for(let i=0;i<6;i++){let q=a+i*Math.PI/3;add(260+Math.cos(q)*205,85+Math.sin(q)*72,-Math.cos(q)*1.25,-Math.sin(q)*1.25,6)}break;}
+ case "ultimate6": {let x=30+(tick%4)*145;for(let i=0;i<3;i++)add(x+i*12,-5,0,1.9,7);break;}
+ case "ultimate7": {for(let i=0;i<3;i++){let x=70+i*190;add(x,-5,(heart.x-x)*.003,2.3,8)}break;}
+ case "ultimate8": {let y=25+(tick%3)*55;add(520,y,-3.0,0,7);add(0,170-y,3.0,0,7);break;}
+ case "ultimate9": {let lane=(tick%3);for(let i=0;i<3;i++)if(i!==lane)add(520,18+i*62,-2.8,0,8);break;}
+ case "ultimate10": {for(let i=0;i<4;i++){let q=tick*.2+i*Math.PI/2;add(260+Math.cos(q)*195,85+Math.sin(q)*65,-Math.cos(q)*1.2,-Math.sin(q)*1.2,7)}break;}
+ case "ultimate11": {let y=(tick%2)*85+42;for(let i=0;i<5;i++)add(520,y+i*9-18,-2.8,0,7);break;}
+ case "ultimate12": {let gap=65+Math.sin(tick*.8)*35;for(let y=0;y<170;y+=14)if(Math.abs(y-gap)>22)add(520,y,-2.4,0,7);break;}
+ case "ultimate13": {for(let i=0;i<4;i++){let x=55+i*135;add(x,-5,0,2.0,6);add(520-x,175,0,-2.0,6)}break;}
+ case "ultimate14": {let y=heart.y<85?135:35;add(520,y,-2.7,0,7);add(0,170-y,2.7,0,7);break;}
+ case "ultimate15": {let x=30+(tick%4)*145;add(x,-5,0,2.8,7);add(x,175,0,-2.8,7);break;}
+ case "ultimate16": {let gap=30+(tick%4)*36;for(let x=0;x<520;x+=20)if(Math.abs(x-gap)>30)add(x,-5,0,2.2,6);break;}
+ case "ultimate17": {let x=520,y=heart.y<85?155:15,[vx,vy]=aim(x,y,3.0);add(x,y,vx,vy,8);break;}
+ case "ultimate18": {let a=tick*.5;for(let i=0;i<5;i++){let q=a+i*Math.PI*2/5;add(260+Math.cos(q)*200,85+Math.sin(q)*70,-Math.cos(q)*1.35,-Math.sin(q)*1.35,7)}break;}
+ case "ultimate19": {let gap=40+(tick%3)*42;for(let y=0;y<170;y+=12)if(Math.abs(y-gap)>20)add(520,y,-3.0,0,7);add(260,0,0,2.0,7);break;}
+ }
+}
+function finishDodge(){
+ if(!dodging)return;dodging=false;heldKeys.clear();cancelAnimationFrame(dodgeLoop);$("dodgeArena").style.display="none";$("art").style.display="";
+ if(hp<=0){lose();return}
+ let damage=dodgeHits*2;
+ say(dodgeHits===0?"Amazing! You dodged every attack!":`You got clipped ${dodgeHits} time${dodgeHits===1?"":"s"} and lost ${damage} HP. The attack is over!`);
+ render();fight();
+}
+function victory(){let name=enemy.name;sfx("victory");stopBossMusic();bossSpeak(enemy.defeat);xp+=12;depth++;hp=Math.min(maxHp,hp+4);if(depth%4===0)pots=Math.min(5,pots+1);enemy=null;render();$("art").innerHTML="✨<small>PATH CLEARED</small>";say(name+" crumbles into harmless dust. You gain 12 XP and recover 4 HP. A tunnel opens ahead.");if(depth===rooms.length)setActions([["APPROACH THE CAGE","The final chamber is quiet.",win]]);else setActions([["GO DEEPER","A colder tunnel leads down.",nextRoom]])}
+function win(){stopBossMusic();sfx("cage");clearSpeech();ended=true;$("enemyBox").style.display="none";$("art").innerHTML="🔓🏆<small>THE CAGE IS OPEN</small>";say("You made it. The cage door swings open, and the cave's dark heartbeat finally stops. Cave Man has escaped the depths!");setActions([["YOU WIN!","Twenty guardians conquered. Legendary cave work.",()=>{}]]);$("restart").style.display="block"}
+function lose(){stopBossMusic();clearSpeech();ended=true;$("art").innerHTML="🪦<small>LOST IN THE DARK</small>";say("Your knees hit the stone floor. The cave swallows the sound. The cage remains just out of reach.");setActions([["TRY AGAIN","The cave will be here.",()=>location.reload()]]);$("restart").style.display="block"}
+
+document.addEventListener("keydown",e=>{
+ if($("overlay").style.display!=="none") {if(e.key==="Enter"||e.key===" "){startGame();e.preventDefault()}return;}
+ if(dodging){
+  if(e.key.startsWith("Arrow")){heldKeys.add(e.key);e.preventDefault();}
+  return;
+ }
+ if(ended&&e.key==="Enter"){location.reload();return;}
+ if(!choices.length)return;
+ if(["ArrowUp","ArrowLeft"].includes(e.key)){choiceIndex=(choiceIndex-1+choices.length)%choices.length;drawChoices();e.preventDefault()}
+ else if(["ArrowDown","ArrowRight"].includes(e.key)){choiceIndex=(choiceIndex+1)%choices.length;drawChoices();e.preventDefault()}
+ else if(e.key==="Enter"||e.key===" "){let action=choices[choiceIndex];if(action&&typeof action[2]==="function")action[2]();e.preventDefault()}
+});
+document.addEventListener("keyup",e=>{if(e.key.startsWith("Arrow")){heldKeys.delete(e.key);e.preventDefault();}});
+window.addEventListener("blur",()=>heldKeys.clear());
+</script>
+</body>
+</html>
